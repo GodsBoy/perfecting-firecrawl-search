@@ -1,0 +1,59 @@
+[
+  {
+    "query": "best open source web scraping libraries",
+    "limit": 8,
+    "batch": {
+      "first_ms": 831,
+      "all_ms": 831,
+      "results": 8
+    },
+    "stream": {
+      "first_ms": 545,
+      "all_ms": 1523,
+      "results": 7
+    },
+    "stream_early": {
+      "first_ms": 519,
+      "all_ms": 679,
+      "results": 3
+    }
+  },
+  {
+    "query": "how large language models use retrieval",
+    "limit": 8,
+    "batch": {
+      "first_ms": 4350,
+      "all_ms": 4350,
+      "results": 8
+    },
+    "stream": {
+      "first_ms": 435,
+      "all_ms": 1862,
+      "results": 7
+    },
+    "stream_early": {
+      "first_ms": 723,
+      "all_ms": 902,
+      "results": 3
+    }
+  },
+  {
+    "query": "event loop internals in node.js v22",
+    "limit": 8,
+    "batch": {
+      "first_ms": 45751,
+      "all_ms": 45751,
+      "results": 8
+    },
+    "stream": {
+      "first_ms": 600,
+      "all_ms": 1267,
+      "results": 7
+    },
+    "stream_early": {
+      "first_ms": 437,
+      "all_ms": 678,
+      "results": 3
+    }
+  }
+]
