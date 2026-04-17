@@ -1,0 +1,28 @@
+{
+  "name": "firecrawl-search-stream",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Streaming and early stop wrapper on top of Firecrawl /search, a prototype for a proposed stream: true mode",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
+    "build": "tsc -p tsconfig.json",
+    "bench": "tsx scripts/bench.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@mendable/firecrawl-js": "^4.3.9",
+    "dotenv": "^17.2.3",
+    "express": "^5.1.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.10.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.7.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
