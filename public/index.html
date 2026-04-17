@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Firecrawl Search Stream · demo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      body { font-family: ui-sans-serif, system-ui, sans-serif; }
+      .result-card { transition: background 120ms ease; }
+      .result-card.new { background: #fef3c7; }
+      pre { white-space: pre-wrap; word-break: break-word; }
+    </style>
+  </head>
+  <body class="bg-slate-50 text-slate-900 min-h-screen">
+    <div class="max-w-6xl mx-auto px-6 py-10">
+      <header class="mb-8">
+        <h1 class="text-3xl font-semibold tracking-tight">
+          Firecrawl search, streamed
+        </h1>
+        <p class="mt-2 text-slate-600 max-w-2xl">
+          Side by side comparison: the current blocking
+          <code class="bg-slate-200 px-1 rounded">/v2/search</code>
+          with <code class="bg-slate-200 px-1 rounded">scrapeOptions</code>
+          against a proposed streaming variant that emits each result as it
+          completes, with optional early stop.
+        </p>
+      </header>
+
+      <section class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
+        <div class="flex gap-3 items-end flex-wrap">
+          <div class="flex-1 min-w-[280px]">
+            <label class="block text-xs font-medium text-slate-600 mb-1"
+              >Query</label
+            >
+            <input
+              id="query"
+              type="text"
+              value="best open source web scraping libraries"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1"
+              >Limit</label
+            >
+            <input
+              id="limit"
+              type="number"
+              value="8"
+              min="1"
+              max="25"
+              class="w-24 px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1"
+              >Early stop after</label
+            >
+            <input
+              id="early"
+              type="number"
+              value="3"
+              min="0"
+              max="25"
+              class="w-24 px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            />
+          </div>
+          <button
+            id="run"
+            class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-medium rounded-lg shadow-sm disabled:opacity-50"
+          >
+            Run both
+          </button>
+        </div>
+      </section>
+
+      <section class="grid md:grid-cols-2 gap-5 mt-6">
+        <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-semibold text-slate-800">
+              Batch, current <code class="text-sm">/v2/search</code>
+            </h2>
+            <span id="batch-status" class="text-sm text-slate-500">idle</span>
+          </div>
+          <div
+            id="batch-meta"
+            class="text-xs text-slate-500 font-mono mb-3"
+          ></div>
+          <ol
+            id="batch-out"
+            class="space-y-2 text-sm max-h-[60vh] overflow-y-auto"
+          ></ol>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-semibold text-slate-800">
+              Streaming, proposed <code class="text-sm">stream: true</code>
+            </h2>
+            <span id="stream-status" class="text-sm text-slate-500">idle</span>
+          </div>
+          <div
+            id="stream-meta"
+            class="text-xs text-slate-500 font-mono mb-3"
+          ></div>
+          <ol
+            id="stream-out"
+            class="space-y-2 text-sm max-h-[60vh] overflow-y-auto"
+          ></ol>
+        </div>
+      </section>
+
+      <section class="mt-8 bg-slate-900 text-slate-100 rounded-xl p-5">
+        <div class="grid md:grid-cols-3 gap-4">
+          <div>
+            <div class="text-xs uppercase tracking-wider text-slate-400">
+              First result
+            </div>
+            <div id="headline-first" class="mt-1 text-lg font-mono">
+              batch, stream
+            </div>
+          </div>
+          <div>
+            <div class="text-xs uppercase tracking-wider text-slate-400">
+              All results
+            </div>
+            <div id="headline-all" class="mt-1 text-lg font-mono">
+              batch, stream
+            </div>
+          </div>
+          <div>
+            <div class="text-xs uppercase tracking-wider text-slate-400">
+              Early stop saved
+            </div>
+            <div id="headline-saved" class="mt-1 text-lg font-mono"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const fmt = (ms) => (ms / 1000).toFixed(2) + 's';
+
+      function makeCard(list, title, url, body) {
+        const li = document.createElement('li');
+        li.className =
+          'result-card new border border-slate-200 rounded-lg p-3 bg-white';
+        li.innerHTML = `
+          <div class="flex items-baseline justify-between gap-3">
+            <a class="font-medium text-indigo-700 hover:underline" href="${url}" target="_blank" rel="noopener">${escape(
+              title || url,
+            )}</a>
+            <span class="text-xs text-slate-400 font-mono shrink-0">${escape(
+              body.meta || '',
+            )}</span>
+          </div>
+          <div class="text-xs text-slate-500 mt-0.5">${escape(url)}</div>
+          <pre class="mt-2 text-xs text-slate-600 max-h-40 overflow-hidden">${escape(
+            body.excerpt || '',
+          )}</pre>
+        `;
+        list.prepend(li);
+        setTimeout(() => li.classList.remove('new'), 300);
+      }
+
+      function escape(s) {
+        return String(s ?? '').replace(
+          /[&<>"']/g,
+          (c) =>
+            ({
+              '&': '&amp;',
+              '<': '&lt;',
+              '>': '&gt;',
+              '"': '&quot;',
+              "'": '&#39;',
+            })[c],
+        );
+      }
+
+      async function runBatch(query, limit) {
+        const out = $('batch-out');
+        out.innerHTML = '';
+        $('batch-meta').textContent = '';
+        $('batch-status').textContent = 'running';
+        const t0 = performance.now();
+        let firstMs = null;
+        let doneMs = null;
+        try {
+          const resp = await fetch('/batch-search', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ query, limit }),
+          });
+          const data = await resp.json();
+          doneMs = performance.now() - t0;
+          firstMs = doneMs;
+          const web = (data && data.web) || [];
+          web.forEach((r, i) => {
+            makeCard(
+              out,
+              r.metadata && r.metadata.title ? r.metadata.title : r.title,
+              r.url,
+              {
+                meta: `#${i + 1}`,
+                excerpt: (r.markdown || r.description || '').slice(0, 400),
+              },
+            );
+          });
+          $('batch-meta').textContent = `${web.length} results in ${fmt(
+            doneMs,
+          )} (single blocking response)`;
+          $('batch-status').textContent = 'done';
+        } catch (e) {
+          $('batch-status').textContent = 'error';
+          $('batch-meta').textContent = String(e);
+        }
+        return { firstMs, doneMs };
+      }
+
+      async function runStream(query, limit, minResults) {
+        const out = $('stream-out');
+        out.innerHTML = '';
+        $('stream-meta').textContent = '';
+        $('stream-status').textContent = 'running';
+        const t0 = performance.now();
+        let firstMs = null;
+        let doneMs = null;
+        let completed = 0;
+        const tick = setInterval(() => {
+          if (doneMs != null) return;
+          $('stream-meta').textContent = `${completed}/${limit} results in ${fmt(
+            performance.now() - t0,
+          )}`;
+        }, 100);
+
+        try {
+          const body = { query, limit };
+          if (minResults && minResults > 0) {
+            body.early_stop = { min_results: minResults };
+          }
+          const resp = await fetch('/stream-search', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+          if (!resp.body) throw new Error('no stream body');
+          const reader = resp.body.getReader();
+          const decoder = new TextDecoder();
+          let buf = '';
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buf += decoder.decode(value, { stream: true });
+            const parts = buf.split('\n\n');
+            buf = parts.pop() || '';
+            for (const part of parts) {
+              const line = part
+                .split('\n')
+                .find((l) => l.startsWith('data: '));
+              if (!line) continue;
+              const evt = JSON.parse(line.slice(6));
+              if (evt.type === 'urls') {
+                $('stream-meta').textContent = `${evt.count} URLs discovered in ${fmt(
+                  evt.elapsed_ms,
+                )}`;
+              } else if (evt.type === 'result') {
+                if (firstMs == null) firstMs = performance.now() - t0;
+                completed += 1;
+                makeCard(out, evt.title, evt.url, {
+                  meta: `#${evt.rank} · ${fmt(evt.elapsed_ms)}`,
+                  excerpt: (evt.markdown || '').slice(0, 400),
+                });
+              } else if (evt.type === 'error') {
+                makeCard(out, 'Scrape error', evt.url, {
+                  meta: `#${evt.rank} · ${fmt(evt.elapsed_ms)}`,
+                  excerpt: evt.error,
+                });
+              } else if (evt.type === 'done') {
+                doneMs = performance.now() - t0;
+                $(
+                  'stream-meta',
+                ).textContent = `${evt.completed} completed, ${evt.errored} errored, ${evt.aborted} aborted; ${fmt(
+                  evt.total_elapsed_ms,
+                )} total (${evt.reason.replaceAll('_', ' ')})`;
+              }
+            }
+          }
+          $('stream-status').textContent = 'done';
+        } catch (e) {
+          $('stream-status').textContent = 'error';
+          $('stream-meta').textContent = String(e);
+        } finally {
+          clearInterval(tick);
+        }
+        return { firstMs, doneMs };
+      }
+
+      $('run').addEventListener('click', async () => {
+        const query = $('query').value.trim();
+        const limit = Math.max(1, Math.min(25, Number($('limit').value) || 8));
+        const early = Math.max(0, Math.min(25, Number($('early').value) || 0));
+        if (!query) return;
+        $('run').disabled = true;
+        $('headline-first').textContent = 'batch, stream';
+        $('headline-all').textContent = 'batch, stream';
+        $('headline-saved').textContent = '';
+        try {
+          const [b, s] = await Promise.all([
+            runBatch(query, limit),
+            runStream(query, limit, early),
+          ]);
+          const bFirst = b.firstMs != null ? fmt(b.firstMs) : 'n/a';
+          const sFirst = s.firstMs != null ? fmt(s.firstMs) : 'n/a';
+          const bAll = b.doneMs != null ? fmt(b.doneMs) : 'n/a';
+          const sAll = s.doneMs != null ? fmt(s.doneMs) : 'n/a';
+          $('headline-first').textContent = `batch ${bFirst}, stream ${sFirst}`;
+          $('headline-all').textContent = `batch ${bAll}, stream ${sAll}`;
+          if (b.doneMs && s.doneMs) {
+            const saved = Math.max(0, b.doneMs - s.doneMs);
+            $('headline-saved').textContent = saved > 0
+              ? `${fmt(saved)} faster end to end`
+              : 'comparable';
+          }
+        } finally {
+          $('run').disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>
